@@ -78,7 +78,8 @@ func (s *WechatWorkSender) Send(ctx context.Context, msg Message) error {
 func (s *WechatWorkSender) buildMarkdown(msg Message) string {
 	emoji := eventEmoji(msg.Event)
 	eventName := eventDisplayName(msg.Event)
-	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	now := time.Now()
+	timestamp := FormatBeijingTimeLong(now)
 
 	footerText := "🤖 Agent Notify"
 	if msg.Agent == "codex" {

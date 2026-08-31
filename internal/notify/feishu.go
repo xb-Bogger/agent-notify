@@ -109,7 +109,8 @@ func (s *FeishuSender) buildCard(msg Message) map[string]any {
 		eventName = msg.Event
 	}
 
-	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	now := time.Now()
+	timestamp := FormatBeijingTimeLong(now)
 	isCodex := msg.Agent == "codex"
 	footerText := "🤖 Agent Notify"
 	if isCodex {

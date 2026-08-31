@@ -55,7 +55,6 @@ func (s *WindowsSender) Send(ctx context.Context, msg Message) error {
 }
 
 func (s *WindowsSender) formatBody(msg Message) string {
-	timestamp := time.Now().Format("15:04:05")
 	parts := make([]string, 0, 3)
 	// Prefer a shortened path (last two segments) so CJK project folders remain
 	// readable and long drive paths do not dominate the toast body.
@@ -65,6 +64,6 @@ func (s *WindowsSender) formatBody(msg Message) string {
 	if msg.Body != "" {
 		parts = append(parts, msg.Body)
 	}
-	parts = append(parts, timestamp)
+	parts = append(parts, FormatBeijingTimeShort(time.Now()))
 	return strings.Join(parts, "\n")
 }

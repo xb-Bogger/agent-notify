@@ -77,9 +77,9 @@ func defaultLinuxFocusStarter(ctx context.Context, icon, title, body, windowID s
 }
 
 func (s *LinuxSender) formatBody(msg Message) string {
-	timestamp := time.Now().Format("15:04:05")
+	timeLine := FormatBeijingTimeShort(time.Now())
 	if msg.Workspace != "" {
-		return fmt.Sprintf("%s\n%s\n%s", msg.Workspace, msg.Body, timestamp)
+		return fmt.Sprintf("%s\n%s\n%s", msg.Workspace, msg.Body, timeLine)
 	}
-	return fmt.Sprintf("%s\n%s", msg.Body, timestamp)
+	return fmt.Sprintf("%s\n%s", msg.Body, timeLine)
 }

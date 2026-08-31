@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,13 @@ func TestBuildWechatMarkdownContainsBody(t *testing.T) {
 	}
 	if !strings.Contains(content, "/workspace") {
 		t.Errorf("markdown should contain workspace, got: %s", content)
+	}
+	// 时间必须是 HH:MM:SS 形态（北京时间约定，不显式标注 UTC+8）。
+	if !regexp.MustCompile(`\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`).MatchString(content) {
+		t.Errorf("markdown should contain Beijing-time YYYY-MM-DD HH:MM:SS, got: %s", content)
+	}
+	if strings.Contains(content, "本地时区") {
+		t.Errorf("markdown should not contain 本地时区 line, got: %s", content)
 	}
 }
 

@@ -3,8 +3,13 @@ package notify
 import (
 	"context"
 	"errors"
+	"regexp"
 	"testing"
 )
+
+// beijingTimeShape matches the YYYY-MM-DD HH:MM:SS form produced by FormatBeijingTimeLong.
+// 卡片的"时间"字段应呈该形态；不显式标 (UTC+8)，靠 zh-CN 文案约定。
+var beijingTimeShape = regexp.MustCompile(`\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`)
 
 type stubFeishuConfigProvider struct {
 	cfg FeishuCLIConfig
@@ -117,16 +122,43 @@ func TestBuildCardContainsBody(t *testing.T) {
 		t.Fatal("card elements should be a slice")
 	}
 
-	// 查找包含 Body 的元素
+	// 查找包含 Body / 时间 的元素。feishu 卡片把"时间"塞在 div.fields[*].text.content
+	// 里（与"消息内容"的 div.text.content 路径不同），所以扫描时要把两层都走一遍。
 	found := false
+	hasBeijingTimeShape := false
 	for _, el := range elements {
-		if elMap, ok := el.(map[string]any); ok {
-			if text, ok := elMap["text"].(map[string]any); ok {
-				if content, ok := text["content"].(string); ok {
-					if contains(content, "这是测试消息内容") {
-						found = true
-						break
-					}
+		elMap, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		// 顶层 text.content（"消息内容"等）
+		if text, ok := elMap["text"].(map[string]any); ok {
+			if content, ok := text["content"].(string); ok {
+				if contains(content, "这是测试消息内容") {
+					found = true
+				}
+			}
+		}
+		// fields[*].text.content（"时间" + "事件类型"）—— 时间字段仅含北京时间，不带本地时区。
+		if fields, ok := elMap["fields"].([]any); ok {
+			for _, f := range fields {
+				fMap, ok := f.(map[string]any)
+				if !ok {
+					continue
+				}
+				text, ok := fMap["text"].(map[string]any)
+				if !ok {
+					continue
+				}
+				content, ok := text["content"].(string)
+				if !ok {
+					continue
+				}
+				if contains(content, "**时间**") && beijingTimeShape.MatchString(content) {
+					hasBeijingTimeShape = true
+				}
+				if contains(content, "本地时区") {
+					t.Errorf("card 时间字段 should not contain 本地时区 line, got: %s", content)
 				}
 			}
 		}
@@ -134,6 +166,9 @@ func TestBuildCardContainsBody(t *testing.T) {
 
 	if !found {
 		t.Error("card should contain message body content")
+	}
+	if !hasBeijingTimeShape {
+		t.Error("card 时间字段 should contain YYYY-MM-DD HH:MM:SS Beijing-time shape")
 	}
 }
 

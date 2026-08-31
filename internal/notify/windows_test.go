@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -118,8 +119,11 @@ func TestWindowsSenderFormatBody(t *testing.T) {
 				}
 			}
 
-			if len(result) < 8 {
-				t.Errorf("formatBody() = %q, too short to contain timestamp", result)
+			if !regexp.MustCompile(`\d{2}:\d{2}:\d{2}`).MatchString(result) {
+				t.Errorf("formatBody() = %q, want to contain HH:MM:SS timestamp", result)
+			}
+			if strings.Contains(result, "本地时区") {
+				t.Errorf("formatBody() = %q, should not contain 本地时区 line", result)
 			}
 		})
 	}

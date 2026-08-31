@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -123,10 +124,12 @@ func TestLinuxSenderFormatBody(t *testing.T) {
 				}
 			}
 
-			// Should always contain timestamp
-			// Timestamp format is "15:04:05"
-			if len(result) < 8 { // minimum: "x\nHH:MM:SS"
-				t.Errorf("formatBody() = %q, too short to contain timestamp", result)
+			// Should always contain a HH:MM:SS Beijing-time timestamp.
+			if !regexp.MustCompile(`\d{2}:\d{2}:\d{2}`).MatchString(result) {
+				t.Errorf("formatBody() = %q, want to contain HH:MM:SS timestamp", result)
+			}
+			if strings.Contains(result, "本地时区") {
+				t.Errorf("formatBody() = %q, should not contain 本地时区 line", result)
 			}
 		})
 	}

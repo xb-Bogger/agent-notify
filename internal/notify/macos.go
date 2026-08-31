@@ -108,7 +108,7 @@ func (s *MacOSSender) tryTerminalNotifier(ctx context.Context, msg Message) bool
 
 	args := []string{
 		"-title", msg.Title,
-		"-subtitle", time.Now().Format("15:04:05"),
+		"-subtitle", FormatBeijingTimeShort(time.Now()),
 		"-message", s.formatBody(msg),
 		"-sound", "default", // terminal-notifier 支持 "default" 特殊值，播放系统默认通知音
 		"-group", fmt.Sprintf("com.agent-notify.%s", msg.Agent),
