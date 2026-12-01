@@ -71,5 +71,14 @@ func ntfyURLFromConfig(cfg config.Config) string {
 	if cfg.Notify.OpenCode.Channels.Ntfy.TopicURL != "" {
 		return cfg.Notify.OpenCode.Channels.Ntfy.TopicURL
 	}
-	return cfg.Notify.Droid.Channels.Ntfy.TopicURL
+	if cfg.Notify.Droid.Channels.Ntfy.TopicURL != "" {
+		return cfg.Notify.Droid.Channels.Ntfy.TopicURL
+	}
+	if cfg.Notify.OMP.Channels.Ntfy.TopicURL != "" {
+		return cfg.Notify.OMP.Channels.Ntfy.TopicURL
+	}
+	if cfg.Notify.DSH.Channels.Ntfy.TopicURL != "" {
+		return cfg.Notify.DSH.Channels.Ntfy.TopicURL
+	}
+	return cfg.Notify.Antigravity.Channels.Ntfy.TopicURL
 }

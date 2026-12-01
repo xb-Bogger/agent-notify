@@ -24,7 +24,8 @@ const banner = `
 ║           ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║            ║
 ║           ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝            ║
 ║                        Agent Notify                            ║
-║  Claude / Codex / ZCode / Grok / Droid / OpenCode Notify Tool  ║
+║        Claude / Codex / ZCode / Grok / Droid / OpenCode        ║
+║                    OMP / DSH / Antigravity                     ║
 ╚════════════════════════════════════════════════════════════════╝
 `
 
@@ -361,6 +362,54 @@ func runCleanConfig(streams Streams, prompter Prompter) error {
 	defaultCfg.Notify.OpenCode.Channels.Slack.Enabled = false
 	defaultCfg.Notify.OpenCode.Channels.Slack.WebhookURL = ""
 	defaultCfg.Notify.OpenCode.Events = nil
+	// Clear OMP channel toggles
+	defaultCfg.Notify.OMP.Channels.Feishu.Enabled = false
+	defaultCfg.Notify.OMP.Channels.System.Enabled = false
+	defaultCfg.Notify.OMP.Channels.Wechat.Enabled = false
+	defaultCfg.Notify.OMP.Channels.Wechat.WebhookURL = ""
+	defaultCfg.Notify.OMP.Channels.WechatWork.Enabled = false
+	defaultCfg.Notify.OMP.Channels.WechatWork.WebhookURL = ""
+	defaultCfg.Notify.OMP.Channels.DingTalk.Enabled = false
+	defaultCfg.Notify.OMP.Channels.DingTalk.WebhookURL = ""
+	defaultCfg.Notify.OMP.Channels.Bark.Enabled = false
+	defaultCfg.Notify.OMP.Channels.Bark.WebhookURL = ""
+	defaultCfg.Notify.OMP.Channels.Ntfy.Enabled = false
+	defaultCfg.Notify.OMP.Channels.Ntfy.TopicURL = ""
+	defaultCfg.Notify.OMP.Channels.Slack.Enabled = false
+	defaultCfg.Notify.OMP.Channels.Slack.WebhookURL = ""
+	defaultCfg.Notify.OMP.Events = nil
+	// Clear DSH channel toggles
+	defaultCfg.Notify.DSH.Channels.Feishu.Enabled = false
+	defaultCfg.Notify.DSH.Channels.System.Enabled = false
+	defaultCfg.Notify.DSH.Channels.Wechat.Enabled = false
+	defaultCfg.Notify.DSH.Channels.Wechat.WebhookURL = ""
+	defaultCfg.Notify.DSH.Channels.WechatWork.Enabled = false
+	defaultCfg.Notify.DSH.Channels.WechatWork.WebhookURL = ""
+	defaultCfg.Notify.DSH.Channels.DingTalk.Enabled = false
+	defaultCfg.Notify.DSH.Channels.DingTalk.WebhookURL = ""
+	defaultCfg.Notify.DSH.Channels.Bark.Enabled = false
+	defaultCfg.Notify.DSH.Channels.Bark.WebhookURL = ""
+	defaultCfg.Notify.DSH.Channels.Ntfy.Enabled = false
+	defaultCfg.Notify.DSH.Channels.Ntfy.TopicURL = ""
+	defaultCfg.Notify.DSH.Channels.Slack.Enabled = false
+	defaultCfg.Notify.DSH.Channels.Slack.WebhookURL = ""
+	defaultCfg.Notify.DSH.Events = nil
+	// Clear Antigravity channel toggles
+	defaultCfg.Notify.Antigravity.Channels.Feishu.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.System.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.Wechat.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.Wechat.WebhookURL = ""
+	defaultCfg.Notify.Antigravity.Channels.WechatWork.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.WechatWork.WebhookURL = ""
+	defaultCfg.Notify.Antigravity.Channels.DingTalk.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.DingTalk.WebhookURL = ""
+	defaultCfg.Notify.Antigravity.Channels.Bark.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.Bark.WebhookURL = ""
+	defaultCfg.Notify.Antigravity.Channels.Ntfy.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.Ntfy.TopicURL = ""
+	defaultCfg.Notify.Antigravity.Channels.Slack.Enabled = false
+	defaultCfg.Notify.Antigravity.Channels.Slack.WebhookURL = ""
+	defaultCfg.Notify.Antigravity.Events = nil
 	if err := config.Save(cfgPath, defaultCfg); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("clean.save_default_err"), err)
 	}

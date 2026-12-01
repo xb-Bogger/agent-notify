@@ -16,7 +16,7 @@
 
 ## 项目简介
 
-一个面向 AI Agent 的通知配置工具。支持将 Claude Code、Codex、OpenCode、ZCode (Z.ai)、Grok、Droid 等 Agent 的事件通知推送到飞书、企业微信、钉钉、Bark、ntfy 和系统通知。
+一个面向 AI Agent 的通知配置工具。支持将 Claude Code、Codex、OpenCode、ZCode (Z.ai)、Grok、Droid、OMP (oh-my-pi)、DeepSeek Harness、Antigravity 等 Agent 的事件通知推送到飞书、企业微信、钉钉、Bark、ntfy 和系统通知。
 
 <p align="center">
   <img src="assist/demo.gif" alt="Agent Notify 演示" width="800">
@@ -24,9 +24,35 @@
 
 ## 快速开始
 
+免安装直接运行：
+
 ```bash
-npx agent-notify
+npx agent-notify@latest
 ```
+
+也可以全局安装，把 `agent-notify` 命令放进 `PATH`，之后直接调用：
+
+```bash
+npm install -g agent-notify
+agent-notify
+```
+
+之后升级全局安装：
+
+```bash
+npm update -g agent-notify
+```
+
+两种方式跑的是同一个启动器：首次运行都会把平台二进制下载到 `~/.agent-notify/`，所以 npm 包本身只是个引导程序。启动器是按**它所来自的那个 npm 包版本**更新二进制的，并不会自己去追最新版本，所以要让包本身保持最新：`npx agent-notify@latest` 每次都会重新向 registry 解析，全局安装则只有跑 `npm update -g agent-notify` 才会动。如果你要经常直接调用 `agent-notify`（`agent-notify doctor`、`agent-notify send`、`agent-notify freeze`），全局安装更顺手，不必每次都走 `npx`。需要锁定版本可以 `npm install -g agent-notify@0.17.0`。
+
+也可以直接通过已配置的渠道发送自定义消息：
+
+```bash
+agent-notify send --channel wechat-work --agent omp "部署完成，请检查服务"
+agent-notify send --channel ntfy --agent omp --title "构建结果" --message "构建成功"
+```
+
+`send` 会读取对应 Agent 的渠道配置，并显式发送一条消息，不受该渠道 `enabled` 开关和事件订阅列表限制。支持 `system`、`feishu`、`wechat`、`wechat-work`、`dingtalk`、`bark`、`ntfy` 和 `slack`。
 
 
 ## 功能特性
@@ -45,12 +71,12 @@ npx agent-notify
 
 ### 支持的事件
 
-| 事件 | Claude Code | Codex | OpenCode | ZCode | Grok | Droid |
-|------|:---:|:---:|:---:|:---:|:----:|:---:|
-| `permission_required` | ✅ | ✅ | ✅ | ✅ |  ✅  | ✅ |
-| `input_required` | ✅ | — | ✅ | — |  ✅  | ✅ |
-| `run_completed` | ✅ | ✅ | ✅ | ✅ |  ✅  | ✅ |
-| `run_failed` | ✅ | — | ✅ | ✅ |  ✅  | — |
+| 事件 | Claude Code | Codex | OpenCode | ZCode | Grok | Droid | OMP | DSH | Antigravity |
+|------|:---:|:---:|:---:|:---:|:----:|:---:|:---:|:---:|:---:|
+| `permission_required` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅* | ✅ | ✅ |
+| `input_required` | ✅ | — | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `run_completed` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `run_failed` | ✅ | — | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 
 说明：
 
@@ -60,6 +86,10 @@ npx agent-notify
 - ZCode 通过 `~/.zcode/cli/config.json` 订阅 `SessionStart`、`PermissionRequest`、`PostToolUseFailure`、`Stop`，映射到 `permission_required`、`run_failed`、`run_completed`。ZCode 没有 `Notification` 事件（因此不支持 `input_required`），且其 hook 配置格式较为严格——无法识别的事件名称会导致整个 hooks 配置被静默丢弃。
 - Grok 通过 `~/.grok/hooks/agent-notify.json` 订阅 `SessionStart`、`Notification`、`Stop`、`StopFailure`、`PostToolUseFailure`。Grok 没有独立的 `PermissionRequest` 事件，带 permission/approval 语义的 `Notification` 会映射为 `permission_required`（表中 *）；其它通知映射为 `input_required`。`StopFailure` / `PostToolUseFailure` 映射为 `run_failed`。
 - Droid 通过 `~/.factory/hooks.json` 订阅 `SessionStart`、`Notification`、`Stop`，映射为 `session_start` / `permission_required`|`input_required` / `run_completed`。Droid 无失败事件，故不支持 `run_failed`。`session_start` 仅用于点击聚焦的窗口捕获，不作为通知事件。
+- OMP 使用原生 TS Extension，而不是 JSON command hook：用户级默认写入 `~/.omp/agent/extensions/agent-notify.ts`，项目级写入 `.omp/extensions/agent-notify.ts`。扩展监听 `session_start`、`tool_approval_requested`、`tool_execution_start` 和 `session_stop`，分别映射到聚焦、`permission_required`、`input_required` 和 `run_completed`/`run_failed`。`ask` 工具会阻塞会话等待用户回答，因此其 `tool_execution_start` 映射为 `input_required`；运行成败由 `session_stop` 携带的 stop reason 判定——`stop_reason: "error"`（或带错误信息的 aborted）映射为 `run_failed`，普通单工具报错不视为运行失败。`permission_required` 只有 OMP 实际启用了工具审批并产生审批请求时才会触发。
+- OMP 用户目录会遵循 `OMP_PROFILE` / `PI_PROFILE` profile，以及 `PI_CODING_AGENT_DIR` 覆盖路径。
+- DeepSeek Harness（DSH）使用原生 Cordis 插件，而不是 JSON command hook。插件是独立包 [`agent-notify-dsh`](https://github.com/wanfanggreat/agent-notify-dsh)，直接订阅 harness 的生命周期扩展点：`agent/created`→`session_start`、`approval/request`→`permission_required`、`user-questions/request`→`input_required`、`agent/turn-stopping`→`run_completed`、`agent/error`→`run_failed`；投递时以分离式 `spawn` 调起 `agent-notify handle-dsh-hook`，绝不阻塞 agent。安装：`dsh plugin --profile web add agent-notify-dsh`。走原生路线是刻意的：DSH 自带的 Claude Code hook bridge 只认 `SessionStart` 和 `Stop`，`PermissionRequest` 与 `Notification` 会被**静默丢弃**，而「等待授权」恰恰是最该收到的通知。只上报根 agent，子 agent 事件会被过滤，避免通知刷屏。
+- Antigravity（App / CLI / IDE）通过 `~/.gemini/config/hooks.json`（user）或 `.agents/hooks.json`（project）中的独立具名 hook `"agent-notify"` 接入：订阅 `SessionStart`→`session_start`、`PreToolUse`（`ask_permission`→`permission_required`、`ask_question`→`input_required`）以及 `Stop`→`run_completed` / `run_failed`（无错误的用户主动取消 `USER_CANCELED` 静默跳过）。可在 Antigravity CLI 中运行 `/hooks`（或在 App/IDE 的 Customizations → Hooks 面板）确认已加载。
 - **`SessionStart` 不产生任何通知。** 它在所有 agent 上被订阅，仅用于在会话启动时捕获终端窗口，为 Linux 的窗口级点击聚焦提供支持（见下方「点击聚焦」一节）；在 macOS/Windows 上该 hook 为空操作。
 
 ### 支持的平台
@@ -85,7 +115,7 @@ npx agent-notify
 ## 安装说明
 
 ```bash
-npx agent-notify
+npx agent-notify@latest
 ```
 
 首次运行会从 GitHub Releases 下载当前 npm 包版本对应平台的二进制文件，并安装到：
@@ -93,7 +123,7 @@ npx agent-notify
 - macOS / Linux: `~/.agent-notify/agent-notify`
 - Windows: `~/.agent-notify/agent-notify.exe`
 
-之后每次运行都会检查本地二进制版本：不存在则自动下载，版本落后则自动更新，否则直接运行。launcher 不会持久修改 PATH，始终用绝对路径执行。
+之后每次运行都会把本地二进制版本和 launcher 所来自的那个 npm 包版本做比较：不存在则自动下载，不一致则自动更新，否则直接运行。要升级到新发布版本就用 `npx agent-notify@latest`（全局安装则 `npm update -g agent-notify`）。launcher 不会持久修改 PATH，始终用绝对路径执行。
 
 > **注意**: Codex 通过 `~/.codex/hooks.json` 接入官方 hooks 系统，目前仅订阅 `PermissionRequest`、`Stop` 两个事件。首次安装后请在 codex 内运行 `/hooks` 完成 trust 审核。
 >
@@ -104,7 +134,7 @@ npx agent-notify
 
 > agent-notify 不需要手动处理配置文件，该章节仅是为了说明配置相关信息。
 
-agent-notify 自身配置位于 `~/.agent-notify/config.yaml`。**新安装默认关闭所有 Agent 与通知渠道**——需运行一次 `npx agent-notify`（配置向导）启用你需要的 Agent 与渠道。这样可避免只配置了一个 Agent 后，在「查看配置 / 诊断」里把未配置的 Agent 显示为已就绪。已有配置文件不受影响。
+agent-notify 自身配置位于 `~/.agent-notify/config.yaml`。**新安装默认关闭所有 Agent 与通知渠道**——需运行一次 `npx agent-notify@latest`（配置向导）启用你需要的 Agent 与渠道。这样可避免只配置了一个 Agent 后，在「查看配置 / 诊断」里把未配置的 Agent 显示为已就绪。已有配置文件不受影响。
 
 Agent 集成配置位置：
 
@@ -114,13 +144,16 @@ Agent 集成配置位置：
 - ZCode: `~/.zcode/cli/config.json`（写入 `hooks.events.<Event>` + `hooks.enabled` → 命令 `agent-notify handle-zcode-hook`；重启 ZCode 使配置生效）
 - Grok: `~/.grok/hooks/agent-notify.json`（写入 hooks → 命令 `agent-notify handle-grok-hook`；项目 scope 为 `.grok/hooks/agent-notify.json`）
 - Droid: `~/.factory/hooks.json`（写入 hooks → 命令 `agent-notify handle-droid-hook`；项目 scope 为 `.factory/hooks.json`）
+- OMP: `~/.omp/agent/extensions/agent-notify.ts`（写入原生 TS Extension；项目 scope 为 `.omp/extensions/agent-notify.ts`）
+- DSH: `<DSH_HOME>/profiles/<profile>/package.json`（写入 `agent-notify-dsh` bundle；实际安装由 `dsh plugin --profile <profile> add agent-notify-dsh` 完成，DSH 无项目级落点）
+- Antigravity: `~/.gemini/config/hooks.json`（写入具名 hook `"agent-notify"` → 命令 `agent-notify handle-antigravity-hook`；项目 scope 为 `.agents/hooks.json`）
 
 ### 企业微信机器人绑定小技巧
 
 1. **创建单人通知群**：在企业微信中发起群聊（随便拉几个同事），创建成功后**不要在群里发言**，直接将其他人移出，此时该群将变成你的单人通知群；
 2. **添加机器人**：「群设置」->「消息推送」->「添加」-> 「自定义消息推送」，命名并保存；
 3. **获取 Webhook 地址**：复制生成的地址，格式类似 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx`；
-4. **绑定配置**：运行 `npx agent-notify`，在配置向导中选择启用企业微信渠道，粘贴 Webhook URL 即可；
+4. **绑定配置**：运行 `npx agent-notify@latest`，在配置向导中选择启用企业微信渠道，粘贴 Webhook URL 即可；
 > 旧版企业微信添加机器人步骤：「群设置」->「群机器人」->「添加机器人」-> 「新建机器人」，命名并保存
 
 ## 工作流程

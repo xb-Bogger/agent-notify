@@ -71,5 +71,14 @@ func wechatURLFromConfig(cfg config.Config) string {
 	if cfg.Notify.OpenCode.Channels.Wechat.WebhookURL != "" {
 		return cfg.Notify.OpenCode.Channels.Wechat.WebhookURL
 	}
-	return cfg.Notify.Droid.Channels.Wechat.WebhookURL
+	if cfg.Notify.Droid.Channels.Wechat.WebhookURL != "" {
+		return cfg.Notify.Droid.Channels.Wechat.WebhookURL
+	}
+	if cfg.Notify.OMP.Channels.Wechat.WebhookURL != "" {
+		return cfg.Notify.OMP.Channels.Wechat.WebhookURL
+	}
+	if cfg.Notify.DSH.Channels.Wechat.WebhookURL != "" {
+		return cfg.Notify.DSH.Channels.Wechat.WebhookURL
+	}
+	return cfg.Notify.Antigravity.Channels.Wechat.WebhookURL
 }

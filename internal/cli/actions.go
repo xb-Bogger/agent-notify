@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/hellolib/agent-notify/internal/agentintegrations"
+	"github.com/hellolib/agent-notify/internal/antigravityhooks"
 	"github.com/hellolib/agent-notify/internal/app/doctor"
 	"github.com/hellolib/agent-notify/internal/app/setup"
 	"github.com/hellolib/agent-notify/internal/app/tester"
@@ -78,6 +79,9 @@ func runInitFlow(ctx context.Context, streams Streams, prompter Prompter, config
 		setup.WithGrokIntegration(agentintegrations.NewGrokIntegration()),
 		setup.WithDroidIntegration(agentintegrations.NewDroidIntegration()),
 		setup.WithOpenCodeIntegration(agentintegrations.NewOpenCodeIntegration()),
+		setup.WithOmpIntegration(agentintegrations.NewOmpIntegration()),
+		setup.WithDshIntegration(agentintegrations.NewDshIntegration()),
+		setup.WithAntigravityIntegration(agentintegrations.NewAntigravityIntegration()),
 		setup.WithFeishuPreparer(&feishuPreparerAdapter{}),
 	)
 
@@ -200,6 +204,32 @@ func runInstallOpenCodeHooks(scope, binaryPath string) error {
 	return opencodehooks.Install(path, pluginPath, common.ResolveBinaryPath(binaryPath))
 }
 
+func runPrintAntigravityHooks(streams Streams, binaryPath string) error {
+	settings := antigravityhooks.BuildHookSettings(common.ResolveBinaryPath(binaryPath))
+	data, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(streams.Stdout, string(data))
+	return err
+}
+
+func runInstallAntigravityHooks(scope, binaryPath string) error {
+	path, err := settingsPathForAgent("antigravity", scope)
+	if err != nil {
+		return err
+	}
+	return antigravityhooks.Install(path, common.ResolveBinaryPath(binaryPath))
+}
+
+func runUninstallAntigravityHooks(scope string) error {
+	path, err := settingsPathForAgent("antigravity", scope)
+	if err != nil {
+		return err
+	}
+	return antigravityhooks.Uninstall(path)
+}
+
 func runTestFeishu(ctx context.Context, streams Streams) error {
 	svc := tester.NewService(
 		tester.WithFeishuPreparer(&feishuPreparerAdapter{}),
@@ -243,6 +273,15 @@ func runTestWechatWork(ctx context.Context, streams Streams) error {
 		webhookURL = cfg.Notify.Droid.Channels.WechatWork.WebhookURL
 	}
 	if webhookURL == "" {
+		webhookURL = cfg.Notify.OMP.Channels.WechatWork.WebhookURL
+	}
+	if webhookURL == "" {
+		webhookURL = cfg.Notify.DSH.Channels.WechatWork.WebhookURL
+	}
+	if webhookURL == "" {
+		webhookURL = cfg.Notify.Antigravity.Channels.WechatWork.WebhookURL
+	}
+	if webhookURL == "" {
 		return fmt.Errorf("%s", i18n.T("err.wechat_not_configured"))
 	}
 
@@ -275,6 +314,15 @@ func runInitWechatWork(streams Streams, prompter Prompter) error {
 	if currentURL == "" {
 		currentURL = cfg.Notify.Droid.Channels.WechatWork.WebhookURL
 	}
+	if currentURL == "" {
+		currentURL = cfg.Notify.OMP.Channels.WechatWork.WebhookURL
+	}
+	if currentURL == "" {
+		currentURL = cfg.Notify.DSH.Channels.WechatWork.WebhookURL
+	}
+	if currentURL == "" {
+		currentURL = cfg.Notify.Antigravity.Channels.WechatWork.WebhookURL
+	}
 
 	webhookURL, err := prompter.Input(i18n.T("prompt.wechat_webhook"), currentURL)
 	if err != nil {
@@ -303,6 +351,7 @@ func runDoctor(streams Streams) error {
 		doctor.WithZcodeIntegration(agentintegrations.NewZcodeIntegration()),
 		doctor.WithGrokIntegration(agentintegrations.NewGrokIntegration()),
 		doctor.WithDroidIntegration(agentintegrations.NewDroidIntegration()),
+		doctor.WithAntigravityIntegration(agentintegrations.NewAntigravityIntegration()),
 	)
 	result, err := svc.Run()
 	if err != nil {
@@ -399,6 +448,34 @@ func printCurrentNotifyConfig(streams Streams) error {
 		statusIcon(cfg.Notify.OpenCode.Channels.Bark.Enabled),
 		statusIcon(cfg.Notify.OpenCode.Channels.Ntfy.Enabled),
 		statusIcon(cfg.Notify.OpenCode.Channels.Slack.Enabled))
+	fmt.Fprintf(streams.Stdout, i18n.T("view.row_format")+"\n", "OMP",
+		statusIcon(cfg.Notify.OMP.Channels.Feishu.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.System.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.Wechat.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.WechatWork.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.DingTalk.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.Bark.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.Ntfy.Enabled),
+		statusIcon(cfg.Notify.OMP.Channels.Slack.Enabled))
+	// 表格用 %-12s 列宽；"DeepSeek Harness" 会撑破边框，故用品牌指南推荐的缩写 DSH。
+	fmt.Fprintf(streams.Stdout, i18n.T("view.row_format")+"\n", "DSH",
+		statusIcon(cfg.Notify.DSH.Channels.Feishu.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.System.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.Wechat.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.WechatWork.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.DingTalk.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.Bark.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.Ntfy.Enabled),
+		statusIcon(cfg.Notify.DSH.Channels.Slack.Enabled))
+	fmt.Fprintf(streams.Stdout, i18n.T("view.row_format")+"\n", "Antigravity",
+		statusIcon(cfg.Notify.Antigravity.Channels.Feishu.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.System.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.Wechat.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.WechatWork.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.DingTalk.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.Bark.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.Ntfy.Enabled),
+		statusIcon(cfg.Notify.Antigravity.Channels.Slack.Enabled))
 	fmt.Fprintln(streams.Stdout, i18n.T("view.separator"))
 
 	return nil
@@ -414,8 +491,10 @@ func stdoutIsTTY(w io.Writer) bool {
 }
 
 // settingsPathForAgent returns the settings path for the given agent and scope.
-// Currently only Claude has manual install-hooks subcommands; the Codex path is
-// handled exclusively through the init flow + CodexIntegration.
+// Only some agents have manual install-hooks subcommands; the rest are handled
+// through the init flow plus their Integration. DSH is in the latter group and
+// additionally has no project scope at all, so it is handled by
+// agentintegrations.NewDshIntegration().SettingsPath.
 func settingsPathForAgent(agent, scope string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -469,6 +548,15 @@ func settingsPathForAgent(agent, scope string) (string, error) {
 			return filepath.Join(home, ".config", "opencode", "opencode.json"), nil
 		case "project":
 			return filepath.Join("opencode.json"), nil
+		default:
+			return "", fmt.Errorf("unsupported scope: %s", scope)
+		}
+	case "antigravity":
+		switch scope {
+		case "user":
+			return filepath.Join(home, ".gemini", "config", "hooks.json"), nil
+		case "project":
+			return filepath.Join(".agents", "hooks.json"), nil
 		default:
 			return "", fmt.Errorf("unsupported scope: %s", scope)
 		}

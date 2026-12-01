@@ -12,22 +12,25 @@ import (
 )
 
 const (
-	agentClaude     = "claude"
-	agentCodex      = "codex"
-	agentZcode      = "zcode"
-	agentGrok       = "grok"
-	agentDroid      = "droid"
-	agentOpencode   = "opencode"
-	channelSystem   = "system"
-	channelFeishu   = "feishu"
-	channelWechat   = "wechat"
-	channelWXWork   = "wechat-work"
-	channelDingTalk = "dingtalk"
-	channelBark     = "bark"
-	channelNtfy     = "ntfy"
-	channelSlack    = "slack"
-	installScopeUsr = "user"
-	installScopePrj = "project"
+	agentClaude      = "claude"
+	agentCodex       = "codex"
+	agentZcode       = "zcode"
+	agentGrok        = "grok"
+	agentDroid       = "droid"
+	agentOpencode    = "opencode"
+	agentOMP         = "omp"
+	agentDSH         = "dsh"
+	agentAntigravity = "antigravity"
+	channelSystem    = "system"
+	channelFeishu    = "feishu"
+	channelWechat    = "wechat"
+	channelWXWork    = "wechat-work"
+	channelDingTalk  = "dingtalk"
+	channelBark      = "bark"
+	channelNtfy      = "ntfy"
+	channelSlack     = "slack"
+	installScopeUsr  = "user"
+	installScopePrj  = "project"
 )
 
 func channelOptions() []PromptOption {
@@ -77,7 +80,7 @@ type configuredAgent struct {
 func (s *Service) selectAgent(prompter Prompter, cfg config.Config) (string, error) {
 	agentOptions, defaultAgent := s.agentOptions(cfg)
 	if len(agentOptions) == 0 {
-		return "", errors.New("Claude Code, Codex, ZCode, Grok, Droid or OpenCode not detected; please install one first")
+		return "", errors.New("Claude Code, Codex, ZCode, Grok, Droid, OpenCode, OMP, DeepSeek Harness or Antigravity not detected; please install one first")
 	}
 	if defaultAgent == "" {
 		defaultAgent = agentOptions[0].Value
@@ -122,6 +125,24 @@ func (s *Service) agentOptions(cfg config.Config) ([]PromptOption, string) {
 		options = append(options, PromptOption{Label: "OpenCode", Value: agentOpencode})
 		if cfg.Agent.OpenCode.Enabled && defaultAgent == "" {
 			defaultAgent = agentOpencode
+		}
+	}
+	if s.ompIntegration != nil && s.ompIntegration.DetectInstalled() {
+		options = append(options, PromptOption{Label: "OMP (oh-my-pi)", Value: agentOMP})
+		if cfg.Agent.OMP.Enabled && defaultAgent == "" {
+			defaultAgent = agentOMP
+		}
+	}
+	if s.dshIntegration != nil && s.dshIntegration.DetectInstalled() {
+		options = append(options, PromptOption{Label: "DeepSeek Harness", Value: agentDSH})
+		if cfg.Agent.DSH.Enabled && defaultAgent == "" {
+			defaultAgent = agentDSH
+		}
+	}
+	if s.antigravityIntegration != nil && s.antigravityIntegration.DetectInstalled() {
+		options = append(options, PromptOption{Label: "Antigravity", Value: agentAntigravity})
+		if cfg.Agent.Antigravity.Enabled && defaultAgent == "" {
+			defaultAgent = agentAntigravity
 		}
 	}
 	return options, defaultAgent
@@ -194,6 +215,12 @@ func eventOptionsForAgent(agent string) []PromptOption {
 		return droidEventOptionsFn()
 	case agentOpencode:
 		return opencodeEventOptionsFn()
+	case agentOMP:
+		return ompEventOptionsFn()
+	case agentDSH:
+		return dshEventOptionsFn()
+	case agentAntigravity:
+		return antigravityEventOptionsFn()
 	default:
 		return codexEventOptionsFn()
 	}
@@ -211,6 +238,12 @@ func channelsForAgent(cfg config.Config, agent string) config.ChannelsConfig {
 		return cfg.Notify.Droid.Channels
 	case agentOpencode:
 		return cfg.Notify.OpenCode.Channels
+	case agentOMP:
+		return cfg.Notify.OMP.Channels
+	case agentDSH:
+		return cfg.Notify.DSH.Channels
+	case agentAntigravity:
+		return cfg.Notify.Antigravity.Channels
 	default:
 		return cfg.Notify.Codex.Channels
 	}
@@ -228,6 +261,12 @@ func eventsForAgent(cfg config.Config, agent string) []string {
 		return cfg.Notify.Droid.Events
 	case agentOpencode:
 		return cfg.Notify.OpenCode.Events
+	case agentOMP:
+		return cfg.Notify.OMP.Events
+	case agentDSH:
+		return cfg.Notify.DSH.Events
+	case agentAntigravity:
+		return cfg.Notify.Antigravity.Events
 	default:
 		return cfg.Notify.Codex.Events
 	}
@@ -247,6 +286,12 @@ func (s *Service) configureAgent(req configureAgentRequest) (configuredAgent, er
 		return s.configureDroid(req)
 	case agentOpencode:
 		return s.configureOpenCode(req)
+	case agentOMP:
+		return s.configureOMP(req)
+	case agentDSH:
+		return s.configureDSH(req)
+	case agentAntigravity:
+		return s.configureAntigravity(req)
 	default:
 		return configuredAgent{}, fmt.Errorf("unsupported agent: %s", req.agent)
 	}
@@ -443,6 +488,113 @@ func (s *Service) configureOpenCode(req configureAgentRequest) (configuredAgent,
 	next.Agent.OpenCode.InstalledPaths = config.RecordInstalledPath(
 		next.Agent.OpenCode.InstalledPaths, settingsPath)
 	next.Agent.OpenCode.Enabled = true
+	return configuredAgent{cfg: next, settingsPath: settingsPath}, nil
+}
+
+// configureOMP installs the native OMP TypeScript extension under the selected
+// OMP user/profile or project extension directory.
+func (s *Service) configureOMP(req configureAgentRequest) (configuredAgent, error) {
+	next := req.cfg
+	next.Notify.OMP.Channels = applyChannelSelection(next.Notify.OMP.Channels, req.channels)
+	next.Notify.OMP.Events = dedupeStrings(req.events)
+	if err := s.prepareSelectedChannels(req.ctx, req.channels); err != nil {
+		return configuredAgent{}, err
+	}
+	channels, err := promptWebhookURLs(req.prompter, next.Notify.OMP.Channels, req.channels)
+	if err != nil {
+		return configuredAgent{}, err
+	}
+	next.Notify.OMP.Channels = channels
+
+	agentScope := normalizedInstallScope(next.Agent.OMP.InstallScope)
+	settingsPath, err := s.ompIntegration.SettingsPath(agentScope)
+	if err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.omp_hooks_err"), err)
+	}
+	resolvedBinary := common.ResolveBinaryPath(req.binaryPath)
+	if err := s.ompIntegration.Install(settingsPath, resolvedBinary); err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.omp_install_err"), err)
+	}
+	req.output.Writef(i18n.T("setup.omp_hooks_done"), settingsPath)
+	req.output.Writef(i18n.T("setup.omp_tip"))
+	next.Agent.OMP.InstallScope = agentScope
+	next.Agent.OMP.InstalledPaths = config.RecordInstalledPath(
+		next.Agent.OMP.InstalledPaths, settingsPath)
+	next.Agent.OMP.Enabled = true
+	return configuredAgent{cfg: next, settingsPath: settingsPath}, nil
+}
+
+// configureDSH installs the agent-notify plugin into a DeepSeek Harness profile.
+//
+// Unlike every other agent here, "install" is a package-manager action rather
+// than a file write, and the result is recorded in the profile's package.json
+// bundles list. SettingsPath therefore yields that manifest, and the install
+// call drives `dsh plugin add` (see internal/dshhooks/settings.go).
+//
+// The resolved binary path is deliberately not passed through: the plugin
+// locates agent-notify at its own runtime (AGENT_NOTIFY_BINARY, then
+// ~/.agent-notify/agent-notify), which is where both the npx launcher and
+// `make local` place it, so there is nothing to bake into the profile.
+func (s *Service) configureDSH(req configureAgentRequest) (configuredAgent, error) {
+	next := req.cfg
+	next.Notify.DSH.Channels = applyChannelSelection(next.Notify.DSH.Channels, req.channels)
+	next.Notify.DSH.Events = dedupeStrings(req.events)
+	if err := s.prepareSelectedChannels(req.ctx, req.channels); err != nil {
+		return configuredAgent{}, err
+	}
+	channels, err := promptWebhookURLs(req.prompter, next.Notify.DSH.Channels, req.channels)
+	if err != nil {
+		return configuredAgent{}, err
+	}
+	next.Notify.DSH.Channels = channels
+
+	// DSH has no project-level install location, so the scope is always user.
+	settingsPath, err := s.dshIntegration.SettingsPath(installScopeUsr)
+	if err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.dsh_hooks_err"), err)
+	}
+	if err := s.dshIntegration.Install(settingsPath, common.ResolveBinaryPath(req.binaryPath)); err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.dsh_install_err"), err)
+	}
+	req.output.Writef(i18n.T("setup.dsh_hooks_done"), settingsPath)
+	req.output.Writef(i18n.T("setup.dsh_tip"))
+	next.Agent.DSH.InstallScope = installScopeUsr
+	next.Agent.DSH.InstalledPaths = config.RecordInstalledPath(
+		next.Agent.DSH.InstalledPaths, settingsPath)
+	next.Agent.DSH.Enabled = true
+	return configuredAgent{cfg: next, settingsPath: settingsPath}, nil
+}
+
+// configureAntigravity 配置 Antigravity 的通知渠道、事件，并把 hook 写入
+// ~/.gemini/config/hooks.json（user scope）或 .agents/hooks.json（project scope）。
+func (s *Service) configureAntigravity(req configureAgentRequest) (configuredAgent, error) {
+	next := req.cfg
+	next.Notify.Antigravity.Channels = applyChannelSelection(next.Notify.Antigravity.Channels, req.channels)
+	next.Notify.Antigravity.Events = dedupeStrings(req.events)
+	if err := s.prepareSelectedChannels(req.ctx, req.channels); err != nil {
+		return configuredAgent{}, err
+	}
+	channels, err := promptWebhookURLs(req.prompter, next.Notify.Antigravity.Channels, req.channels)
+	if err != nil {
+		return configuredAgent{}, err
+	}
+	next.Notify.Antigravity.Channels = channels
+
+	agentScope := normalizedInstallScope(next.Agent.Antigravity.InstallScope)
+	settingsPath, err := s.antigravityIntegration.SettingsPath(agentScope)
+	if err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.antigravity_hooks_err"), err)
+	}
+	resolvedBinary := common.ResolveBinaryPath(req.binaryPath)
+	if err := s.antigravityIntegration.Install(settingsPath, resolvedBinary); err != nil {
+		return configuredAgent{}, fmt.Errorf("%s: %w", i18n.T("setup.antigravity_install_err"), err)
+	}
+	req.output.Writef(i18n.T("setup.antigravity_hooks_done"), settingsPath)
+	req.output.Writef(i18n.T("setup.antigravity_tip"))
+	next.Agent.Antigravity.InstallScope = agentScope
+	next.Agent.Antigravity.InstalledPaths = config.RecordInstalledPath(
+		next.Agent.Antigravity.InstalledPaths, settingsPath)
+	next.Agent.Antigravity.Enabled = true
 	return configuredAgent{cfg: next, settingsPath: settingsPath}, nil
 }
 

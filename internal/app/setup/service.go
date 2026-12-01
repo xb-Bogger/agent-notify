@@ -36,14 +36,17 @@ type OutputWriter interface {
 
 // Service handles the init/setup flow for agent-notify.
 type Service struct {
-	claudeIntegration   agentintegrations.Integration
-	codexIntegration    agentintegrations.Integration
-	zcodeIntegration    agentintegrations.Integration
-	grokIntegration     agentintegrations.Integration
-	droidIntegration    agentintegrations.Integration
-	opencodeIntegration agentintegrations.Integration
-	feishuPreparer      FeishuPreparer
-	configLoader        ConfigLoader
+	claudeIntegration      agentintegrations.Integration
+	codexIntegration       agentintegrations.Integration
+	zcodeIntegration       agentintegrations.Integration
+	grokIntegration        agentintegrations.Integration
+	droidIntegration       agentintegrations.Integration
+	opencodeIntegration    agentintegrations.Integration
+	ompIntegration         agentintegrations.Integration
+	dshIntegration         agentintegrations.Integration
+	antigravityIntegration agentintegrations.Integration
+	feishuPreparer         FeishuPreparer
+	configLoader           ConfigLoader
 }
 
 // ConfigLoader loads and saves configuration.
@@ -63,12 +66,15 @@ type SetupResult struct {
 // NewService creates a new setup service.
 func NewService(opts ...Option) *Service {
 	s := &Service{
-		claudeIntegration:   agentintegrations.NewClaudeIntegration(),
-		codexIntegration:    agentintegrations.NewCodexIntegration(),
-		zcodeIntegration:    agentintegrations.NewZcodeIntegration(),
-		grokIntegration:     agentintegrations.NewGrokIntegration(),
-		droidIntegration:    agentintegrations.NewDroidIntegration(),
-		opencodeIntegration: agentintegrations.NewOpenCodeIntegration(),
+		claudeIntegration:      agentintegrations.NewClaudeIntegration(),
+		codexIntegration:       agentintegrations.NewCodexIntegration(),
+		zcodeIntegration:       agentintegrations.NewZcodeIntegration(),
+		grokIntegration:        agentintegrations.NewGrokIntegration(),
+		droidIntegration:       agentintegrations.NewDroidIntegration(),
+		opencodeIntegration:    agentintegrations.NewOpenCodeIntegration(),
+		ompIntegration:         agentintegrations.NewOmpIntegration(),
+		dshIntegration:         agentintegrations.NewDshIntegration(),
+		antigravityIntegration: agentintegrations.NewAntigravityIntegration(),
 	}
 
 	for _, opt := range opts {
@@ -109,6 +115,21 @@ func WithDroidIntegration(i agentintegrations.Integration) Option {
 // WithOpenCodeIntegration sets the OpenCode integration.
 func WithOpenCodeIntegration(i agentintegrations.Integration) Option {
 	return func(s *Service) { s.opencodeIntegration = i }
+}
+
+// WithOmpIntegration sets the OMP integration.
+func WithOmpIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.ompIntegration = i }
+}
+
+// WithDshIntegration sets the DeepSeek Harness integration.
+func WithDshIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.dshIntegration = i }
+}
+
+// WithAntigravityIntegration sets the Antigravity integration.
+func WithAntigravityIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.antigravityIntegration = i }
 }
 
 // WithFeishuPreparer sets the Feishu preparer.
@@ -184,6 +205,43 @@ func droidEventOptionsFn() []PromptOption {
 // 映射为 session_start / permission_required / input_required / run_completed / run_failed。
 // session_start 仅用于点击聚焦的窗口捕获，不作为通知事件，故不列为可选项。
 func opencodeEventOptionsFn() []PromptOption {
+	return []PromptOption{
+		{Label: i18n.T("event.permission_required"), Value: "permission_required"},
+		{Label: i18n.T("event.input_required"), Value: "input_required"},
+		{Label: i18n.T("event.run_completed"), Value: "run_completed"},
+		{Label: i18n.T("event.run_failed"), Value: "run_failed"},
+	}
+}
+
+// ompEventOptionsFn returns the events that OMP can map without guessing.
+// OMP's input event means that input was submitted, not that the agent is
+// waiting for input, so input_required is deliberately omitted.
+func ompEventOptionsFn() []PromptOption {
+	return []PromptOption{
+		{Label: i18n.T("event.permission_required"), Value: "permission_required"},
+		{Label: i18n.T("event.run_completed"), Value: "run_completed"},
+		{Label: i18n.T("event.run_failed"), Value: "run_failed"},
+	}
+}
+
+// dshEventOptionsFn returns the events the DSH native plugin can actually emit.
+//
+// All four are reachable: the plugin subscribes to approval/request and
+// user-questions/request directly, unlike DSH's bundled Claude Code bridge
+// which only recognises SessionStart and Stop and silently drops the rest.
+func dshEventOptionsFn() []PromptOption {
+	return []PromptOption{
+		{Label: i18n.T("event.permission_required"), Value: "permission_required"},
+		{Label: i18n.T("event.input_required"), Value: "input_required"},
+		{Label: i18n.T("event.run_completed"), Value: "run_completed"},
+		{Label: i18n.T("event.run_failed"), Value: "run_failed"},
+	}
+}
+
+// antigravityEventOptionsFn returns the notification events Antigravity hooks map to:
+// PreToolUse(ask_permission) → permission_required, PreToolUse(ask_question) → input_required,
+// Stop → run_completed / run_failed. SessionStart is used only for focus capture.
+func antigravityEventOptionsFn() []PromptOption {
 	return []PromptOption{
 		{Label: i18n.T("event.permission_required"), Value: "permission_required"},
 		{Label: i18n.T("event.input_required"), Value: "input_required"},
@@ -374,6 +432,45 @@ func (s *Service) disableAgentNotification(cfg config.Config, path, agent string
 		cfg.Notify.OpenCode.Channels.Slack.WebhookURL = ""
 		cfg.Notify.OpenCode.Events = nil
 		cfg.Agent.OpenCode.Enabled = false
+	case "omp":
+		cfg.Notify.OMP.Channels.Feishu.Enabled = false
+		cfg.Notify.OMP.Channels.System.Enabled = false
+		cfg.Notify.OMP.Channels.Wechat.Enabled = false
+		cfg.Notify.OMP.Channels.Wechat.WebhookURL = ""
+		cfg.Notify.OMP.Channels.WechatWork.Enabled = false
+		cfg.Notify.OMP.Channels.DingTalk.Enabled = false
+		cfg.Notify.OMP.Channels.Bark.Enabled = false
+		cfg.Notify.OMP.Channels.Ntfy.Enabled = false
+		cfg.Notify.OMP.Channels.Slack.Enabled = false
+		cfg.Notify.OMP.Channels.Slack.WebhookURL = ""
+		cfg.Notify.OMP.Events = nil
+		cfg.Agent.OMP.Enabled = false
+	case "dsh":
+		cfg.Notify.DSH.Channels.Feishu.Enabled = false
+		cfg.Notify.DSH.Channels.System.Enabled = false
+		cfg.Notify.DSH.Channels.Wechat.Enabled = false
+		cfg.Notify.DSH.Channels.Wechat.WebhookURL = ""
+		cfg.Notify.DSH.Channels.WechatWork.Enabled = false
+		cfg.Notify.DSH.Channels.DingTalk.Enabled = false
+		cfg.Notify.DSH.Channels.Bark.Enabled = false
+		cfg.Notify.DSH.Channels.Ntfy.Enabled = false
+		cfg.Notify.DSH.Channels.Slack.Enabled = false
+		cfg.Notify.DSH.Channels.Slack.WebhookURL = ""
+		cfg.Notify.DSH.Events = nil
+		cfg.Agent.DSH.Enabled = false
+	case "antigravity":
+		cfg.Notify.Antigravity.Channels.Feishu.Enabled = false
+		cfg.Notify.Antigravity.Channels.System.Enabled = false
+		cfg.Notify.Antigravity.Channels.Wechat.Enabled = false
+		cfg.Notify.Antigravity.Channels.Wechat.WebhookURL = ""
+		cfg.Notify.Antigravity.Channels.WechatWork.Enabled = false
+		cfg.Notify.Antigravity.Channels.DingTalk.Enabled = false
+		cfg.Notify.Antigravity.Channels.Bark.Enabled = false
+		cfg.Notify.Antigravity.Channels.Ntfy.Enabled = false
+		cfg.Notify.Antigravity.Channels.Slack.Enabled = false
+		cfg.Notify.Antigravity.Channels.Slack.WebhookURL = ""
+		cfg.Notify.Antigravity.Events = nil
+		cfg.Agent.Antigravity.Enabled = false
 	}
 
 	if err := s.saveConfig(path, cfg); err != nil {
@@ -402,6 +499,12 @@ func agentName(agent string) string {
 		return "Droid"
 	case "opencode":
 		return "OpenCode"
+	case "omp":
+		return "OMP (oh-my-pi)"
+	case "dsh":
+		return "DeepSeek Harness"
+	case "antigravity":
+		return "Antigravity"
 	default:
 		return agent
 	}

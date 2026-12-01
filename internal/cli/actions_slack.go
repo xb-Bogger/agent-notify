@@ -71,5 +71,14 @@ func slackURLFromConfig(cfg config.Config) string {
 	if cfg.Notify.OpenCode.Channels.Slack.WebhookURL != "" {
 		return cfg.Notify.OpenCode.Channels.Slack.WebhookURL
 	}
-	return cfg.Notify.Droid.Channels.Slack.WebhookURL
+	if cfg.Notify.Droid.Channels.Slack.WebhookURL != "" {
+		return cfg.Notify.Droid.Channels.Slack.WebhookURL
+	}
+	if cfg.Notify.OMP.Channels.Slack.WebhookURL != "" {
+		return cfg.Notify.OMP.Channels.Slack.WebhookURL
+	}
+	if cfg.Notify.DSH.Channels.Slack.WebhookURL != "" {
+		return cfg.Notify.DSH.Channels.Slack.WebhookURL
+	}
+	return cfg.Notify.Antigravity.Channels.Slack.WebhookURL
 }

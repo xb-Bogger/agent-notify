@@ -25,23 +25,29 @@ type OutputWriter interface {
 
 // Service handles diagnostics for agent-notify.
 type Service struct {
-	claudeIntegration   agentintegrations.Integration
-	codexIntegration    agentintegrations.Integration
-	zcodeIntegration    agentintegrations.Integration
-	grokIntegration     agentintegrations.Integration
-	droidIntegration    agentintegrations.Integration
-	opencodeIntegration agentintegrations.Integration
+	claudeIntegration      agentintegrations.Integration
+	codexIntegration       agentintegrations.Integration
+	zcodeIntegration       agentintegrations.Integration
+	grokIntegration        agentintegrations.Integration
+	droidIntegration       agentintegrations.Integration
+	opencodeIntegration    agentintegrations.Integration
+	ompIntegration         agentintegrations.Integration
+	dshIntegration         agentintegrations.Integration
+	antigravityIntegration agentintegrations.Integration
 }
 
 // NewService creates a new doctor service.
 func NewService(opts ...Option) *Service {
 	s := &Service{
-		claudeIntegration:   agentintegrations.NewClaudeIntegration(),
-		codexIntegration:    agentintegrations.NewCodexIntegration(),
-		zcodeIntegration:    agentintegrations.NewZcodeIntegration(),
-		grokIntegration:     agentintegrations.NewGrokIntegration(),
-		droidIntegration:    agentintegrations.NewDroidIntegration(),
-		opencodeIntegration: agentintegrations.NewOpenCodeIntegration(),
+		claudeIntegration:      agentintegrations.NewClaudeIntegration(),
+		codexIntegration:       agentintegrations.NewCodexIntegration(),
+		zcodeIntegration:       agentintegrations.NewZcodeIntegration(),
+		grokIntegration:        agentintegrations.NewGrokIntegration(),
+		droidIntegration:       agentintegrations.NewDroidIntegration(),
+		opencodeIntegration:    agentintegrations.NewOpenCodeIntegration(),
+		ompIntegration:         agentintegrations.NewOmpIntegration(),
+		dshIntegration:         agentintegrations.NewDshIntegration(),
+		antigravityIntegration: agentintegrations.NewAntigravityIntegration(),
 	}
 
 	for _, opt := range opts {
@@ -84,6 +90,21 @@ func WithOpenCodeIntegration(i agentintegrations.Integration) Option {
 	return func(s *Service) { s.opencodeIntegration = i }
 }
 
+// WithOmpIntegration sets the OMP integration.
+func WithOmpIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.ompIntegration = i }
+}
+
+// WithDshIntegration sets the DeepSeek Harness integration.
+func WithDshIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.dshIntegration = i }
+}
+
+// WithAntigravityIntegration sets the Antigravity integration.
+func WithAntigravityIntegration(i agentintegrations.Integration) Option {
+	return func(s *Service) { s.antigravityIntegration = i }
+}
+
 type DiagnosticStatus string
 
 const (
@@ -98,86 +119,122 @@ const (
 
 // DiagnosticsResult contains diagnostic results.
 type DiagnosticsResult struct {
-	ConfigPath                string
-	ConfigExists              bool
-	ClaudeInstalled           bool
-	ClaudeHookInstalled       bool
-	CodexInstalled            bool
-	CodexHookInstalled        bool
-	SystemNotifyAvailable     bool
-	SystemNotifyName          string
-	ClickFocusHelperAvailable bool
-	FeishuCLIReady            bool
-	ClaudeFeishuEnabled       bool
-	ClaudeSystemEnabled       bool
-	ClaudeWechatEnabled       bool
-	ClaudeWechatWorkEnabled   bool
-	ClaudeDingTalkEnabled     bool
-	ClaudeBarkEnabled         bool
-	ClaudeNtfyEnabled         bool
-	ClaudeSlackEnabled        bool
-	CodexFeishuEnabled        bool
-	CodexSystemEnabled        bool
-	CodexWechatEnabled        bool
-	CodexWechatWorkEnabled    bool
-	CodexDingTalkEnabled      bool
-	CodexBarkEnabled          bool
-	CodexNtfyEnabled          bool
-	CodexSlackEnabled         bool
-	ZcodeInstalled            bool
-	ZcodeHookInstalled        bool
-	ZcodeFeishuEnabled        bool
-	ZcodeSystemEnabled        bool
-	ZcodeWechatEnabled        bool
-	ZcodeWechatWorkEnabled    bool
-	ZcodeDingTalkEnabled      bool
-	ZcodeBarkEnabled          bool
-	ZcodeNtfyEnabled          bool
-	ZcodeSlackEnabled         bool
-	GrokInstalled             bool
-	GrokHookInstalled         bool
-	GrokFeishuEnabled         bool
-	GrokSystemEnabled         bool
-	GrokWechatEnabled         bool
-	GrokWechatWorkEnabled     bool
-	GrokDingTalkEnabled       bool
-	GrokBarkEnabled           bool
-	GrokNtfyEnabled           bool
-	GrokSlackEnabled          bool
-	DroidInstalled            bool
-	DroidHookInstalled        bool
-	OpenCodeInstalled         bool
-	OpenCodeHookInstalled     bool
-	OpenCodeFeishuEnabled     bool
-	OpenCodeSystemEnabled     bool
-	OpenCodeWechatEnabled     bool
-	OpenCodeWechatWorkEnabled bool
-	OpenCodeDingTalkEnabled   bool
-	OpenCodeBarkEnabled       bool
-	OpenCodeNtfyEnabled       bool
-	OpenCodeSlackEnabled      bool
-	DroidFeishuEnabled        bool
-	DroidSystemEnabled        bool
-	DroidWechatEnabled        bool
-	DroidWechatWorkEnabled    bool
-	DroidDingTalkEnabled      bool
-	DroidBarkEnabled          bool
-	DroidNtfyEnabled          bool
-	DroidSlackEnabled         bool
-	ClaudeIntegrationStatus   DiagnosticStatus
-	CodexIntegrationStatus    DiagnosticStatus
-	ZcodeIntegrationStatus    DiagnosticStatus
-	GrokIntegrationStatus     DiagnosticStatus
-	DroidIntegrationStatus    DiagnosticStatus
-	OpenCodeIntegrationStatus DiagnosticStatus
+	ConfigPath                   string
+	ConfigExists                 bool
+	ClaudeInstalled              bool
+	ClaudeHookInstalled          bool
+	CodexInstalled               bool
+	CodexHookInstalled           bool
+	SystemNotifyAvailable        bool
+	SystemNotifyName             string
+	ClickFocusHelperAvailable    bool
+	FeishuCLIReady               bool
+	ClaudeFeishuEnabled          bool
+	ClaudeSystemEnabled          bool
+	ClaudeWechatEnabled          bool
+	ClaudeWechatWorkEnabled      bool
+	ClaudeDingTalkEnabled        bool
+	ClaudeBarkEnabled            bool
+	ClaudeNtfyEnabled            bool
+	ClaudeSlackEnabled           bool
+	CodexFeishuEnabled           bool
+	CodexSystemEnabled           bool
+	CodexWechatEnabled           bool
+	CodexWechatWorkEnabled       bool
+	CodexDingTalkEnabled         bool
+	CodexBarkEnabled             bool
+	CodexNtfyEnabled             bool
+	CodexSlackEnabled            bool
+	ZcodeInstalled               bool
+	ZcodeHookInstalled           bool
+	ZcodeFeishuEnabled           bool
+	ZcodeSystemEnabled           bool
+	ZcodeWechatEnabled           bool
+	ZcodeWechatWorkEnabled       bool
+	ZcodeDingTalkEnabled         bool
+	ZcodeBarkEnabled             bool
+	ZcodeNtfyEnabled             bool
+	ZcodeSlackEnabled            bool
+	GrokInstalled                bool
+	GrokHookInstalled            bool
+	GrokFeishuEnabled            bool
+	GrokSystemEnabled            bool
+	GrokWechatEnabled            bool
+	GrokWechatWorkEnabled        bool
+	GrokDingTalkEnabled          bool
+	GrokBarkEnabled              bool
+	GrokNtfyEnabled              bool
+	GrokSlackEnabled             bool
+	DroidInstalled               bool
+	DroidHookInstalled           bool
+	OpenCodeInstalled            bool
+	OpenCodeHookInstalled        bool
+	OpenCodeFeishuEnabled        bool
+	OpenCodeSystemEnabled        bool
+	OpenCodeWechatEnabled        bool
+	OpenCodeWechatWorkEnabled    bool
+	OpenCodeDingTalkEnabled      bool
+	OpenCodeBarkEnabled          bool
+	OpenCodeNtfyEnabled          bool
+	OpenCodeSlackEnabled         bool
+	OMPInstalled                 bool
+	OMPHookInstalled             bool
+	OMPFeishuEnabled             bool
+	OMPSystemEnabled             bool
+	OMPWechatEnabled             bool
+	OMPWechatWorkEnabled         bool
+	OMPDingTalkEnabled           bool
+	OMPBarkEnabled               bool
+	OMPNtfyEnabled               bool
+	OMPSlackEnabled              bool
+	DSHInstalled                 bool
+	DSHHookInstalled             bool
+	DSHFeishuEnabled             bool
+	DSHSystemEnabled             bool
+	DSHWechatEnabled             bool
+	DSHWechatWorkEnabled         bool
+	DSHDingTalkEnabled           bool
+	DSHBarkEnabled               bool
+	DSHNtfyEnabled               bool
+	DSHSlackEnabled              bool
+	AntigravityInstalled         bool
+	AntigravityHookInstalled     bool
+	AntigravityFeishuEnabled     bool
+	AntigravitySystemEnabled     bool
+	AntigravityWechatEnabled     bool
+	AntigravityWechatWorkEnabled bool
+	AntigravityDingTalkEnabled   bool
+	AntigravityBarkEnabled       bool
+	AntigravityNtfyEnabled       bool
+	AntigravitySlackEnabled      bool
+	DroidFeishuEnabled           bool
+	DroidSystemEnabled           bool
+	DroidWechatEnabled           bool
+	DroidWechatWorkEnabled       bool
+	DroidDingTalkEnabled         bool
+	DroidBarkEnabled             bool
+	DroidNtfyEnabled             bool
+	DroidSlackEnabled            bool
+	ClaudeIntegrationStatus      DiagnosticStatus
+	CodexIntegrationStatus       DiagnosticStatus
+	ZcodeIntegrationStatus       DiagnosticStatus
+	GrokIntegrationStatus        DiagnosticStatus
+	DroidIntegrationStatus       DiagnosticStatus
+	OpenCodeIntegrationStatus    DiagnosticStatus
+	OMPIntegrationStatus         DiagnosticStatus
+	DSHIntegrationStatus         DiagnosticStatus
+	AntigravityIntegrationStatus DiagnosticStatus
 
 	// Per-agent system-channel focus precision (effective "app"|"window").
-	ClaudeSystemFocusPrecision   string
-	CodexSystemFocusPrecision    string
-	ZcodeSystemFocusPrecision    string
-	GrokSystemFocusPrecision     string
-	DroidSystemFocusPrecision    string
-	OpenCodeSystemFocusPrecision string
+	ClaudeSystemFocusPrecision      string
+	CodexSystemFocusPrecision       string
+	ZcodeSystemFocusPrecision       string
+	GrokSystemFocusPrecision        string
+	DroidSystemFocusPrecision       string
+	OpenCodeSystemFocusPrecision    string
+	OMPSystemFocusPrecision         string
+	DSHSystemFocusPrecision         string
+	AntigravitySystemFocusPrecision string
 
 	// Temporary notification freeze (from freeze.json).
 	FreezeActive   bool
@@ -197,6 +254,9 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 	result.GrokInstalled = s.grokIntegration != nil && s.grokIntegration.DetectInstalled()
 	result.DroidInstalled = s.droidIntegration != nil && s.droidIntegration.DetectInstalled()
 	result.OpenCodeInstalled = s.opencodeIntegration != nil && s.opencodeIntegration.DetectInstalled()
+	result.OMPInstalled = s.ompIntegration != nil && s.ompIntegration.DetectInstalled()
+	result.DSHInstalled = s.dshIntegration != nil && s.dshIntegration.DetectInstalled()
+	result.AntigravityInstalled = s.antigravityIntegration != nil && s.antigravityIntegration.DetectInstalled()
 
 	// System notification detection
 	result.SystemNotifyAvailable, result.SystemNotifyName = detectSystemNotification()
@@ -210,7 +270,7 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 	result.ConfigExists = cfgErr == nil
 
 	// hook 已注册但 command 指向的二进制不存在时,集成实际不可用(issue #34)
-	var claudeBinaryMissing, codexBinaryMissing, zcodeBinaryMissing, grokBinaryMissing, droidBinaryMissing, opencodeBinaryMissing bool
+	var claudeBinaryMissing, codexBinaryMissing, zcodeBinaryMissing, grokBinaryMissing, droidBinaryMissing, opencodeBinaryMissing, ompBinaryMissing, dshBinaryMissing, antigravityBinaryMissing bool
 
 	// Claude hooks settings
 	claudeSettingsPath, _ := s.claudeIntegration.SettingsPath("user")
@@ -268,6 +328,39 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 		}
 	}
 
+	// OMP registers a native TypeScript extension rather than JSON hooks.
+	if s.ompIntegration != nil {
+		ompSettingsPath, _ := s.ompIntegration.SettingsPath("user")
+		if ompSettingsPath != "" {
+			installed, err := s.ompIntegration.IsHookInstalled(ompSettingsPath)
+			result.OMPHookInstalled = err == nil && installed
+			ompBinaryMissing = result.OMPHookInstalled && extensionBinaryMissing(ompSettingsPath)
+		}
+	}
+
+	// DSH registers an npm plugin in a profile manifest, so "installed" means the
+	// package name appears in that profile's bundles list. There is no command
+	// string to inspect, and the plugin resolves the agent-notify binary at its
+	// own runtime rather than storing a path — so no hookBinaryMissing equivalent
+	// applies here.
+	if s.dshIntegration != nil {
+		dshSettingsPath, _ := s.dshIntegration.SettingsPath("user")
+		if dshSettingsPath != "" {
+			installed, err := s.dshIntegration.IsHookInstalled(dshSettingsPath)
+			result.DSHHookInstalled = err == nil && installed
+		}
+	}
+
+	// Antigravity hooks settings
+	if s.antigravityIntegration != nil {
+		antigravitySettingsPath, _ := s.antigravityIntegration.SettingsPath("user")
+		if antigravitySettingsPath != "" {
+			installed, err := s.antigravityIntegration.IsHookInstalled(antigravitySettingsPath)
+			result.AntigravityHookInstalled = err == nil && installed
+			antigravityBinaryMissing = result.AntigravityHookInstalled && hookBinaryMissing(antigravitySettingsPath, "handle-antigravity-hook")
+		}
+	}
+
 	// Config values
 	result.ClaudeFeishuEnabled = cfgLoadErr == nil && cfg.Notify.ClaudeCode.Channels.Feishu.Enabled
 	result.ClaudeSystemEnabled = cfgLoadErr == nil && cfg.Notify.ClaudeCode.Channels.System.Enabled
@@ -317,6 +410,30 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 	result.OpenCodeBarkEnabled = cfgLoadErr == nil && cfg.Notify.OpenCode.Channels.Bark.Enabled
 	result.OpenCodeNtfyEnabled = cfgLoadErr == nil && cfg.Notify.OpenCode.Channels.Ntfy.Enabled
 	result.OpenCodeSlackEnabled = cfgLoadErr == nil && cfg.Notify.OpenCode.Channels.Slack.Enabled
+	result.OMPFeishuEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.Feishu.Enabled
+	result.OMPSystemEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.System.Enabled
+	result.OMPWechatEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.Wechat.Enabled
+	result.OMPWechatWorkEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.WechatWork.Enabled
+	result.OMPDingTalkEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.DingTalk.Enabled
+	result.OMPBarkEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.Bark.Enabled
+	result.OMPNtfyEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.Ntfy.Enabled
+	result.OMPSlackEnabled = cfgLoadErr == nil && cfg.Notify.OMP.Channels.Slack.Enabled
+	result.DSHFeishuEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.Feishu.Enabled
+	result.DSHSystemEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.System.Enabled
+	result.DSHWechatEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.Wechat.Enabled
+	result.DSHWechatWorkEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.WechatWork.Enabled
+	result.DSHDingTalkEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.DingTalk.Enabled
+	result.DSHBarkEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.Bark.Enabled
+	result.DSHNtfyEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.Ntfy.Enabled
+	result.DSHSlackEnabled = cfgLoadErr == nil && cfg.Notify.DSH.Channels.Slack.Enabled
+	result.AntigravityFeishuEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.Feishu.Enabled
+	result.AntigravitySystemEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.System.Enabled
+	result.AntigravityWechatEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.Wechat.Enabled
+	result.AntigravityWechatWorkEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.WechatWork.Enabled
+	result.AntigravityDingTalkEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.DingTalk.Enabled
+	result.AntigravityBarkEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.Bark.Enabled
+	result.AntigravityNtfyEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.Ntfy.Enabled
+	result.AntigravitySlackEnabled = cfgLoadErr == nil && cfg.Notify.Antigravity.Channels.Slack.Enabled
 
 	// Per-agent effective system focus precision, read fresh from the
 	// AGENT_NOTIFY_FOCUS_PRECISION environment variable.
@@ -326,6 +443,9 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 	result.GrokSystemFocusPrecision = config.FocusPrecisionFromEnv()
 	result.DroidSystemFocusPrecision = config.FocusPrecisionFromEnv()
 	result.OpenCodeSystemFocusPrecision = config.FocusPrecisionFromEnv()
+	result.OMPSystemFocusPrecision = config.FocusPrecisionFromEnv()
+	result.DSHSystemFocusPrecision = config.FocusPrecisionFromEnv()
+	result.AntigravitySystemFocusPrecision = config.FocusPrecisionFromEnv()
 
 	result.ClaudeIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.ClaudeInstalled, result.ClaudeHookInstalled, claudeBinaryMissing)
 	result.CodexIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.CodexInstalled, result.CodexHookInstalled, codexBinaryMissing)
@@ -333,6 +453,9 @@ func (s *Service) Run() (*DiagnosticsResult, error) {
 	result.GrokIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.GrokInstalled, result.GrokHookInstalled, grokBinaryMissing)
 	result.DroidIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.DroidInstalled, result.DroidHookInstalled, droidBinaryMissing)
 	result.OpenCodeIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.OpenCodeInstalled, result.OpenCodeHookInstalled, opencodeBinaryMissing)
+	result.OMPIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.OMPInstalled, result.OMPHookInstalled, ompBinaryMissing)
+	result.DSHIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.DSHInstalled, result.DSHHookInstalled, dshBinaryMissing)
+	result.AntigravityIntegrationStatus = integrationStatusWithBinary(result.ConfigExists, result.AntigravityInstalled, result.AntigravityHookInstalled, antigravityBinaryMissing)
 
 	// Feishu CLI
 	_, feishuCLIConfigErr := feishucli.ParseConfig()
@@ -441,6 +564,30 @@ func (s *Service) Print(output OutputWriter, result *DiagnosticsResult) {
 	opencodeNotifyStatus := padRight(diagnosticStatusLabel(result.OpenCodeIntegrationStatus), 14)
 	output.Writef(i18n.T("doctor.row_format")+"\n", "OpenCode", opencodeInstallStatus, opencodeNotifyStatus)
 
+	ompInstallStatus := padRight(i18n.T("status.not_installed"), 8)
+	if result.OMPInstalled {
+		ompInstallStatus = padRight(i18n.T("status.installed"), 8)
+	}
+	ompNotifyStatus := padRight(diagnosticStatusLabel(result.OMPIntegrationStatus), 14)
+	output.Writef(i18n.T("doctor.row_format")+"\n", "OMP", ompInstallStatus, ompNotifyStatus)
+
+	dshInstallStatus := padRight(i18n.T("status.not_installed"), 8)
+	if result.DSHInstalled {
+		dshInstallStatus = padRight(i18n.T("status.installed"), 8)
+	}
+	dshNotifyStatus := padRight(diagnosticStatusLabel(result.DSHIntegrationStatus), 14)
+	// Short label: the tables use %-12s columns and "DeepSeek Harness" would
+	// overflow them. "DSH" is the abbreviation DSH's own brand guidelines
+	// recommend for naming, so it stays recognisable.
+	output.Writef(i18n.T("doctor.row_format")+"\n", "DSH", dshInstallStatus, dshNotifyStatus)
+
+	antigravityInstallStatus := padRight(i18n.T("status.not_installed"), 8)
+	if result.AntigravityInstalled {
+		antigravityInstallStatus = padRight(i18n.T("status.installed"), 8)
+	}
+	antigravityNotifyStatus := padRight(diagnosticStatusLabel(result.AntigravityIntegrationStatus), 14)
+	output.Writef(i18n.T("doctor.row_format")+"\n", "Antigravity", antigravityInstallStatus, antigravityNotifyStatus)
+
 	output.Writef(i18n.T("doctor.agent_sep") + "\n")
 	output.Writef("\n")
 
@@ -511,6 +658,36 @@ func (s *Service) Print(output OutputWriter, result *DiagnosticsResult) {
 		boolIcon(result.OpenCodeNtfyEnabled),
 		boolIcon(result.OpenCodeSlackEnabled),
 	)
+	output.Writef(channelRow, "OMP",
+		boolIcon(result.OMPFeishuEnabled),
+		boolIcon(result.OMPSystemEnabled),
+		boolIcon(result.OMPWechatEnabled),
+		boolIcon(result.OMPWechatWorkEnabled),
+		boolIcon(result.OMPDingTalkEnabled),
+		boolIcon(result.OMPBarkEnabled),
+		boolIcon(result.OMPNtfyEnabled),
+		boolIcon(result.OMPSlackEnabled),
+	)
+	output.Writef(channelRow, "DSH",
+		boolIcon(result.DSHFeishuEnabled),
+		boolIcon(result.DSHSystemEnabled),
+		boolIcon(result.DSHWechatEnabled),
+		boolIcon(result.DSHWechatWorkEnabled),
+		boolIcon(result.DSHDingTalkEnabled),
+		boolIcon(result.DSHBarkEnabled),
+		boolIcon(result.DSHNtfyEnabled),
+		boolIcon(result.DSHSlackEnabled),
+	)
+	output.Writef(channelRow, "Antigravity",
+		boolIcon(result.AntigravityFeishuEnabled),
+		boolIcon(result.AntigravitySystemEnabled),
+		boolIcon(result.AntigravityWechatEnabled),
+		boolIcon(result.AntigravityWechatWorkEnabled),
+		boolIcon(result.AntigravityDingTalkEnabled),
+		boolIcon(result.AntigravityBarkEnabled),
+		boolIcon(result.AntigravityNtfyEnabled),
+		boolIcon(result.AntigravitySlackEnabled),
+	)
 	output.Writef(i18n.T("doctor.channel_sep") + "\n")
 	output.Writef("\n")
 
@@ -576,7 +753,7 @@ func focusPrecisionI18nKey(status string) string {
 }
 
 // firstEnabledAgentSystemPrecision returns the effective system focus precision
-// of the first agent (Claude, Codex, ZCode, Grok, Droid, OpenCode) with Channels.System.Enabled,
+// of the first agent (Claude, Codex, ZCode, Grok, Droid, OpenCode, OMP) with Channels.System.Enabled,
 // or "app" when no agent has system notifications enabled.
 func firstEnabledAgentSystemPrecision(result *DiagnosticsResult) string {
 	precision := config.FocusPrecisionApp
@@ -593,6 +770,12 @@ func firstEnabledAgentSystemPrecision(result *DiagnosticsResult) string {
 		precision = result.DroidSystemFocusPrecision
 	case result.OpenCodeSystemEnabled:
 		precision = result.OpenCodeSystemFocusPrecision
+	case result.OMPSystemEnabled:
+		precision = result.OMPSystemFocusPrecision
+	case result.DSHSystemEnabled:
+		precision = result.DSHSystemFocusPrecision
+	case result.AntigravitySystemEnabled:
+		precision = result.AntigravitySystemFocusPrecision
 	}
 	if precision != config.FocusPrecisionWindow {
 		return config.FocusPrecisionApp

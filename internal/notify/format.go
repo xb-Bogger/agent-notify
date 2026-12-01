@@ -49,6 +49,12 @@ func appDisplayName(agent string) string {
 		return "Droid"
 	case "opencode":
 		return "OpenCode"
+	case "omp":
+		return "OMP (oh-my-pi)"
+	case "dsh":
+		return "DeepSeek Harness"
+	case "antigravity":
+		return "Antigravity"
 	default:
 		return agent
 	}

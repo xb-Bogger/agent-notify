@@ -38,6 +38,10 @@ func NewRootCmd(ctx context.Context, streams Streams) *cobra.Command {
 		newGrokCmd(streams),
 		newDroidCmd(streams),
 		newOpenCodeCmd(streams),
+		newOmpCmd(streams),
+		newDshCmd(streams),
+		newAntigravityCmd(streams),
+		newSendCmd(ctx, streams),
 		newTestCmd(ctx, streams),
 		newDoctorCmd(streams),
 		newFreezeCmd(streams),
@@ -48,6 +52,9 @@ func NewRootCmd(ctx context.Context, streams Streams) *cobra.Command {
 		newHandleGrokHookCmd(ctx, streams),
 		newHandleDroidHookCmd(ctx, streams),
 		newHandleOpenCodeHookCmd(ctx, streams),
+		newHandleOmpHookCmd(ctx, streams),
+		newHandleDshHookCmd(ctx, streams),
+		newHandleAntigravityHookCmd(ctx, streams),
 		newLinuxNotifyWaitCmd(ctx),
 	)
 
